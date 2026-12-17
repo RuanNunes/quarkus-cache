@@ -1,0 +1,52 @@
+# Three-node CefasDB cluster: every shard is replicated to all three nodes
+# (RF=3) and survives the loss of one node. Each container sets
+# CEFAS_CLUSTER_SELF_ID to n1, n2 or n3.
+
+data: /var/lib/cefas
+
+http:
+  addr: ":8080"
+
+grpc:
+  addr: ":9090"
+
+storage:
+  fsyncOnCommit: true
+  profile: balanced
+  raftProfile: raft
+  lanes: auto
+  # Physically deletes rows whose `expiresAt` (epoch seconds) has passed.
+  ttlReaperEnabled: true
+  ttlReaperInterval: 5s
+  ttlReaperBatchSize: 1024
+
+cluster:
+  shards: 4
+  replicationFactor: 3
+  muxAddr: ":9100"
+  bootstrap: true
+  peers:
+    n1: "cefas-1:9100"
+    n2: "cefas-2:9100"
+    n3: "cefas-3:9100"
+  httpPeers:
+    n1: "http://cefas-1:8080"
+    n2: "http://cefas-2:8080"
+    n3: "http://cefas-3:8080"
+  grpcPeers:
+    n1: "cefas-1:9090"
+    n2: "cefas-2:9090"
+    n3: "cefas-3:9090"
+
+raft:
+  heartbeatTimeout: 2s
+  electionTimeout: 10s
+  leaderLeaseTimeout: 2s
+  commitTimeout: 100ms
+  applyTimeout: 60s
+
+rebalancer:
+  enabled: false
+
+backupScheduler:
+  enabled: false

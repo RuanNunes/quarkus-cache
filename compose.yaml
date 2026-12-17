@@ -1,0 +1,83 @@
+x-cefas: &cefas
+  build:
+    context: .
+    dockerfile: Dockerfile.cefasdb
+  image: cefasdb-example-quarkus-cache-cefasdb
+  environment: &cefas-env
+    GOMAXPROCS: "2"
+    GOMEMLIMIT: 1536MiB
+  cpus: 2
+  mem_limit: 2g
+  stop_grace_period: 30s
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+    interval: 2s
+    timeout: 3s
+    retries: 60
+
+services:
+  cefas-1:
+    <<: *cefas
+    environment:
+      <<: *cefas-env
+      CEFAS_CLUSTER_SELF_ID: n1
+    volumes:
+      - cefas-1-data:/var/lib/cefas
+
+  cefas-2:
+    <<: *cefas
+    environment:
+      <<: *cefas-env
+      CEFAS_CLUSTER_SELF_ID: n2
+    volumes:
+      - cefas-2-data:/var/lib/cefas
+
+  cefas-3:
+    <<: *cefas
+    environment:
+      <<: *cefas-env
+      CEFAS_CLUSTER_SELF_ID: n3
+    volumes:
+      - cefas-3-data:/var/lib/cefas
+
+  app:
+    build: .
+    image: cefasdb-example-quarkus-cache-app
+    environment:
+      CACHE_READ_CONSISTENCY: "${CACHE_READ_CONSISTENCY:-strong}"
+      CACHE_DEFAULT_TTL: "${CACHE_DEFAULT_TTL:-0s}"
+    ports:
+      - "127.0.0.1:${APP_PORT:-8088}:8088"
+    depends_on:
+      cefas-1:
+        condition: service_healthy
+      cefas-2:
+        condition: service_healthy
+      cefas-3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:8088/readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  k6:
+    image: grafana/k6:1.8.0
+    profiles: ["loadtest"]
+    command: ["run", "/scripts/scenario.js"]
+    environment:
+      BASE_URL: http://app:8088
+      LOAD_VUS: "${LOAD_VUS:-5}"
+      LOAD_DURATION: "${LOAD_DURATION:-30s}"
+      LOAD_P95_MS: "${LOAD_P95_MS:-500}"
+    volumes:
+      - ./loadtest:/scripts:ro
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  cefas-1-data:
+  cefas-2-data:
+  cefas-3-data:
