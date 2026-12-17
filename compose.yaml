@@ -2,7 +2,7 @@ x-cefas: &cefas
   build:
     context: .
     dockerfile: Dockerfile.cefasdb
-  image: cefasdb-example-quarkus-cache-cefasdb
+  image: quarkus-cache-cefasdb
   environment: &cefas-env
     GOMAXPROCS: "2"
     GOMEMLIMIT: 1536MiB
@@ -42,7 +42,7 @@ services:
 
   app:
     build: .
-    image: cefasdb-example-quarkus-cache-app
+    image: quarkus-cache-app
     environment:
       CACHE_READ_CONSISTENCY: "${CACHE_READ_CONSISTENCY:-strong}"
       CACHE_DEFAULT_TTL: "${CACHE_DEFAULT_TTL:-0s}"
